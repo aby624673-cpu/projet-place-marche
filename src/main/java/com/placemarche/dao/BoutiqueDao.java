@@ -24,4 +24,6 @@ public interface BoutiqueDao {
 
     // RG-01 : la suspension d'une boutique désactive toutes ses offres
     int desactiverOffres(Connection conn, long boutiqueId) throws SQLException;
+    // Taux propre au vendeur (RG-08) ; null = pas de taux propre
+    void changerTaux(Connection conn, long id, java.math.BigDecimal taux) throws SQLException;
 }

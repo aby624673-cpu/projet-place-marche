@@ -6,3 +6,5 @@ target/
 .project
 .settings/
 *.class
+journal.log
+src/main/resources/config.properties
