@@ -6,3 +6,6 @@ target/
 .project
 .settings/
 *.class
+journal.log
+dependency-reduced-pom.xml
+Rapport_Place_de_marche_PowerPoint.pptx

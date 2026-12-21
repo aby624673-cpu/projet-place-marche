@@ -97,4 +97,35 @@ public class UtilisateurDaoJdbc implements UtilisateurDao {
         }
         return u;
     }
+
+    @Override
+    public void changerMotDePasse(Connection conn, long id, String hash, String sel) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "UPDATE utilisateur SET mot_de_passe_hash = ?, sel = ? WHERE id = ?")) {
+            ps.setString(1, hash);
+            ps.setString(2, sel);
+            ps.setLong(3, id);
+            ps.executeUpdate();
+        }
+    }
+
+    @Override
+    public void changerEmail(Connection conn, long id, String email) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("UPDATE utilisateur SET email = ? WHERE id = ?")) {
+            ps.setString(1, email);
+            ps.setLong(2, id);
+            ps.executeUpdate();
+        }
+    }
+
+    @Override
+    public void modifierProfil(Connection conn, long id, String nom, String telephone) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "UPDATE utilisateur SET nom = ?, telephone = ? WHERE id = ?")) {
+            ps.setString(1, nom);
+            ps.setString(2, telephone);
+            ps.setLong(3, id);
+            ps.executeUpdate();
+        }
+    }
 }

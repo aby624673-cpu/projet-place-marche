@@ -1,6 +1,7 @@
 package com.placemarche.service;
 
 import com.placemarche.dao.DaoException;
+import com.placemarche.util.CachesCatalogue;
 import com.placemarche.util.DatabaseUtil;
 
 import java.sql.Connection;
@@ -18,13 +19,16 @@ public final class Transactions {
 
     // Ouvre une connexion, exécute le travail, puis commit. En cas d'erreur : rollback.
     public static <T> T executer(Travail<T> travail) {
+        CachesCatalogue.reinitialiserMarque();
         try (Connection conn = DatabaseUtil.getConnection()) {
             conn.setAutoCommit(false);
             try {
                 T resultat = travail.executer(conn);
                 conn.commit();
+                CachesCatalogue.invaliderSiModifie();     // après le commit seulement
                 return resultat;
             } catch (SQLException | RuntimeException e) {
+                CachesCatalogue.reinitialiserMarque();
                 conn.rollback();
                 throw e;
             }

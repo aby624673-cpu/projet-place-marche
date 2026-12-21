@@ -16,6 +16,7 @@ public class Offre {
     private boolean actif = true;
     private int version;                  // verrou optimiste (RG-07)
     private LocalDateTime dateCreation;
+    private java.time.LocalDate dateExpiration;      // null : produit non périssable
 
     public Offre() {
     }
@@ -65,6 +66,19 @@ public class Offre {
     }
 
     // Alerte de stock bas (EF-15)
+    public java.time.LocalDate getDateExpiration() { return dateExpiration; }
+    public void setDateExpiration(java.time.LocalDate dateExpiration) { this.dateExpiration = dateExpiration; }
+
+    /** Un produit n'est plus vendable à partir de sa date d'expiration. */
+    public boolean isExpiree() {
+        return dateExpiration != null && !dateExpiration.isAfter(java.time.LocalDate.now());
+    }
+
+    /** Expire dans les {@code jours} prochains jours (sans l'être encore). */
+    public boolean expireBientot(int jours) {
+        return dateExpiration != null && !isExpiree() && !dateExpiration.isAfter(java.time.LocalDate.now().plusDays(jours));
+    }
+
     public boolean estSousSeuil() {
         return stockDisponible() < seuilAlerte;
     }

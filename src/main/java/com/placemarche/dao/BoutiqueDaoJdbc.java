@@ -91,6 +91,7 @@ public class BoutiqueDaoJdbc implements BoutiqueDao {
 
     @Override
     public void changerStatut(Connection conn, long id, StatutBoutique statut) throws SQLException {
+        com.placemarche.util.CachesCatalogue.marquerModification();
         try (PreparedStatement ps = conn.prepareStatement("UPDATE boutique SET statut = ? WHERE id = ?")) {
             ps.setString(1, statut.name());
             ps.setLong(2, id);
@@ -100,6 +101,7 @@ public class BoutiqueDaoJdbc implements BoutiqueDao {
 
     @Override
     public int desactiverOffres(Connection conn, long boutiqueId) throws SQLException {
+        com.placemarche.util.CachesCatalogue.marquerModification();
         try (PreparedStatement ps = conn.prepareStatement(
                 "UPDATE offre SET actif = FALSE WHERE boutique_id = ?")) {
             ps.setLong(1, boutiqueId);
@@ -121,5 +123,14 @@ public class BoutiqueDaoJdbc implements BoutiqueDao {
             b.setDateCreation(creation.toLocalDateTime());
         }
         return b;
+    }
+
+    @Override
+    public void changerTaux(Connection conn, long id, java.math.BigDecimal taux) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("UPDATE boutique SET taux_commission = ? WHERE id = ?")) {
+            ps.setBigDecimal(1, taux);
+            ps.setLong(2, id);
+            ps.executeUpdate();
+        }
     }
 }

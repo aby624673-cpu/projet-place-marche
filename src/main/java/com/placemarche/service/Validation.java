@@ -40,4 +40,21 @@ public final class Validation {
         }
         return net;
     }
+        public static final int TAILLE_PAGE_MAX = 50;
+
+    public static int taillePage(int taille) {
+        if (taille < 1 || taille > TAILLE_PAGE_MAX) {
+            throw new ValidationException("taille",
+                    "La taille de page doit être comprise entre 1 et " + TAILLE_PAGE_MAX + ".");
+        }
+        return taille;
+    }
+
+    // Numéro de page (à partir de 1) -> décalage SQL (OFFSET)
+    public static int decalage(int page, int taille) {
+        if (page < 1) {
+            throw new ValidationException("page", "Le numéro de page doit être au moins 1.");
+        }
+        return (page - 1) * taillePage(taille);
+    }
 }
