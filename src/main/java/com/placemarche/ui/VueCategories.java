@@ -49,7 +49,7 @@ public class VueCategories extends Vue {
         formulaire.ajouter("Taux en % (vide = taux par défaut)", taux);
         formulaire.ajouter("Catégorie parente", parent);
         formulaire.ajouterLigne(Theme.boutonPrincipal("Ajouter", this::ajouter));
-        formulaire.ajouterLigne(Theme.bouton("Modifier la sélection (nom et taux)", this::modifier));
+        formulaire.ajouterLigne(Theme.bouton("Modifier la sélection (nom, taux, parent)", this::modifier));
         formulaire.ajouterLigne(Theme.bouton("Supprimer la sélection", this::supprimer));
         JPanel droite = new JPanel(new BorderLayout());
         droite.setOpaque(false);
@@ -62,6 +62,15 @@ public class VueCategories extends Vue {
                 taux.setText(l.categorie().getTauxCommission() == null ? ""
                         : l.categorie().getTauxCommission().multiply(BigDecimal.valueOf(100)).stripTrailingZeros()
                         .toPlainString());
+                // la catégorie parente actuelle est présélectionnée (on peut la changer puis « Modifier »)
+                parent.setSelectedIndex(0);
+                for (int i = 0; i < parent.getItemCount(); i++) {
+                    Ligne candidate = parent.getItemAt(i);
+                    if (candidate.categorie() != null
+                            && java.util.Objects.equals(candidate.categorie().getId(), l.categorie().getParentId())) {
+                        parent.setSelectedIndex(i);
+                    }
+                }
             }
         });
     }
@@ -124,7 +133,11 @@ public class VueCategories extends Vue {
         formulaire.effacerErreurs();
         try {
             BigDecimal t = tauxSaisi();
-            Taches.lancer(this, () -> services().categories.modifier(moi(), l.categorie().getId(), nom.getText(), t),
+            Ligne choisieParente = (Ligne) parent.getSelectedItem();
+            Long nouveauParent = choisieParente == null || choisieParente.categorie() == null ? null
+                    : choisieParente.categorie().getId();
+            Taches.lancer(this, () -> services().categories.modifier(moi(), l.categorie().getId(), nouveauParent,
+                    nom.getText(), t),
                     c -> actualiser(), erreur -> formulaire.signaler(this, erreur));
         } catch (ValidationException e) {
             formulaire.signaler(this, e);

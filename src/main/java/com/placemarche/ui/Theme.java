@@ -27,12 +27,61 @@ public final class Theme {
     public static final Color ERREUR = new Color(0xB4, 0x23, 0x18);
     public static final Color BORDURE = new Color(0xD5, 0xDB, 0xD8);
 
-    public static final Font POLICE = new Font("SansSerif", Font.PLAIN, 13);
+    public static final Color TURQUOISE = new Color(0x1B, 0x8A, 0x7E);
+    public static final Color GRIS_TEXTE = new Color(0x5B, 0x66, 0x64);
+
+    private static final String FAMILLE = choisirFamille();
+    public static final Font POLICE = new Font(FAMILLE, Font.PLAIN, 14);
     public static final Font POLICE_GRAS = POLICE.deriveFont(Font.BOLD);
-    public static final Font TITRE = new Font("SansSerif", Font.BOLD, 20);
-    public static final Font SOUS_TITRE = new Font("SansSerif", Font.BOLD, 15);
+    public static final Font TITRE = new Font(FAMILLE, Font.BOLD, 24);
+    public static final Font SOUS_TITRE = new Font(FAMILLE, Font.BOLD, 17);
 
     private Theme() {
+    }
+
+    private static String choisirFamille() {
+        java.util.Set<String> disponibles = new java.util.HashSet<>(java.util.Arrays.asList(
+                java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()));
+        for (String f : new String[]{"Segoe UI", "Helvetica Neue", "Noto Sans", "DejaVu Sans"}) {
+            if (disponibles.contains(f)) {
+                return f;
+            }
+        }
+        return "SansSerif";
+    }
+
+    public static Font police(int style, float taille) {
+        return POLICE.deriveFont(style, taille);
+    }
+
+    /** Panneau à fond dégradé (bandeaux d'accueil et de connexion). */
+    public static class PanneauDegrade extends JPanel {
+        private final Color debut;
+        private final Color fin;
+
+        public PanneauDegrade(Color debut, Color fin) {
+            this.debut = debut;
+            this.fin = fin;
+            setOpaque(false);
+        }
+
+        @Override
+        protected void paintComponent(java.awt.Graphics g) {
+            java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+            g2.setPaint(new java.awt.GradientPaint(0, 0, debut, getWidth(), getHeight(), fin));
+            g2.fillRect(0, 0, getWidth(), getHeight());
+            g2.dispose();
+            super.paintComponent(g);
+        }
+    }
+
+    /** Fond blanc avec fine bordure : cartes de contenu. */
+    public static JPanel carteBlanche(int marge) {
+        JPanel p = new JPanel();
+        p.setBackground(Color.WHITE);
+        p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(BORDURE),
+                BorderFactory.createEmptyBorder(marge, marge, marge, marge)));
+        return p;
     }
 
     public static void appliquer() {
@@ -62,6 +111,7 @@ public final class Theme {
         bouton.setFont(POLICE_GRAS);
         bouton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         bouton.setFocusPainted(false);
+        bouton.setMargin(new java.awt.Insets(6, 14, 6, 14));
         bouton.addActionListener(e -> action.run());
         return bouton;
     }
@@ -115,7 +165,7 @@ public final class Theme {
                 BorderFactory.createEmptyBorder(12, 16, 12, 16)));
         JLabel titre = new JLabel(libelle, SwingConstants.LEFT);
         titre.setForeground(Color.GRAY);
-        valeur.setFont(new Font("SansSerif", Font.BOLD, 24));
+        valeur.setFont(police(Font.BOLD, 26));
         valeur.setForeground(VERT);
         panneau.add(titre, BorderLayout.NORTH);
         panneau.add(valeur, BorderLayout.CENTER);
@@ -123,7 +173,7 @@ public final class Theme {
     }
 
     public static void styler(JTable table) {
-        table.setRowHeight(26);
+        table.setRowHeight(30);
         table.setFont(POLICE);
         table.setGridColor(BORDURE);
         table.setShowVerticalLines(false);

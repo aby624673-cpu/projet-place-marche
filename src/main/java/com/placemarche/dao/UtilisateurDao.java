@@ -19,4 +19,7 @@ public interface UtilisateurDao {
     boolean existeParEmail(Connection conn, String email) throws SQLException;
 
     void changerRole(Connection conn, long id, Role role) throws SQLException;
+    void changerMotDePasse(Connection conn, long id, String hash, String sel) throws SQLException;
+    void changerEmail(Connection conn, long id, String email) throws SQLException;
+    void modifierProfil(Connection conn, long id, String nom, String telephone) throws SQLException;
 }

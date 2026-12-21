@@ -41,4 +41,9 @@ public interface OffreDao {
 
     // EF-15 : offres actives dont le stock disponible est sous le seuil d'alerte
     List<Offre> trouverSousSeuil(Connection conn, long boutiqueId) throws SQLException;
+    // Prix + seuil d'alerte + date d'expiration (null = pas de date)
+    void modifierDetails(Connection conn, long id, BigDecimal prix, int seuilAlerte, java.time.LocalDate dateExpiration)
+            throws SQLException;
+    // Désactive les offres actives de la boutique dont la date d'expiration est atteinte ; renvoie leur nombre
+    int desactiverExpirees(Connection conn, long boutiqueId) throws SQLException;
 }

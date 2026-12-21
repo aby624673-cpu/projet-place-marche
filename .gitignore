@@ -8,3 +8,5 @@ target/
 *.class
 journal.log
 src/main/resources/config.properties
+dependency-reduced-pom.xml
+Rapport_Place_de_marche_PowerPoint.pptx

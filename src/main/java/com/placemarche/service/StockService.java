@@ -123,6 +123,9 @@ public class StockService {
             if (!offre.isActif()) {
                 throw new ValidationException("Cette offre n'est plus disponible à la vente.");
             }
+            if (offre.isExpiree()) {
+                throw new ValidationException("Ce produit a atteint sa date d'expiration : il n'est plus en vente.");
+            }
             throw new StockInsuffisantException("Stock insuffisant : " + offre.stockDisponible()
                     + " unité(s) disponible(s), " + q + " demandée(s).");
         }

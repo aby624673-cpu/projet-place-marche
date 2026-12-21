@@ -49,6 +49,37 @@ public class CategorieService {
         });
     }
 
+    /** Modifie le nom, le taux et la catégorie parente (déplacement dans l'arbre, sans créer de boucle). */
+    public Categorie modifier(Utilisateur acteur, long id, Long parentId, String nom, BigDecimal tauxCommission) {
+        Autorisation.exigerRole(acteur, Role.ADMIN);
+        String nomValide = Validation.texteObligatoire(nom, "nom", 100);
+        BigDecimal tauxValide = validerTaux(tauxCommission);
+
+        return Transactions.executer(conn -> {
+            Categorie categorie = charger(conn, id, "Catégorie introuvable.");
+            if (parentId != null) {
+                if (parentId == id) {
+                    throw new ValidationException("parent", "Une catégorie ne peut pas être sa propre parente.");
+                }
+                // on remonte l'arbre depuis le nouveau parent : on ne doit jamais retomber sur la catégorie déplacée
+                Long courant = parentId;
+                for (int i = 0; courant != null && i < 100; i++) {
+                    if (courant == id) {
+                        throw new ValidationException("parent",
+                                "Impossible : la catégorie parente choisie est une sous-catégorie de celle-ci.");
+                    }
+                    final Long visite = courant;
+                    courant = charger(conn, visite, "La catégorie parente est introuvable.").getParentId();
+                }
+            }
+            categorie.setNom(nomValide);
+            categorie.setTauxCommission(tauxValide);
+            categorie.setParentId(parentId);
+            categorieDao.modifier(conn, categorie);
+            return categorie;
+        });
+    }
+
     public void supprimer(Utilisateur acteur, long id) {
         Autorisation.exigerRole(acteur, Role.ADMIN);
         Transactions.executer(conn -> {

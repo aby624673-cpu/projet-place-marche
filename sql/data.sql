@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 -- Jeu de données de démonstration (à charger après schema.sql)
 -- Comptes de test :
 --   admin@placemarche.sn      / Admin2026!      (administrateur)
@@ -27,7 +28,7 @@ UPDATE utilisateur SET role = 'VENDEUR' WHERE id IN (2, 3);
 INSERT INTO categorie (id, parent_id, nom, taux_commission) VALUES
   (1, NULL, 'Maison', NULL), (2, 1, 'Cuisine', NULL), (3, 1, 'Décoration', 0.1200),
   (4, NULL, 'Mode', 0.1500), (5, 4, 'Vêtements', NULL), (6, 4, 'Chaussures', NULL),
-  (7, NULL, 'Outillage', 0.0600);
+  (7, NULL, 'Outillage', 0.0600), (8, NULL, 'Alimentation', NULL);
 
 INSERT INTO produit (id, categorie_id, nom, description, marque) VALUES
   (1, 2, 'Casserole inox 24 cm', 'Casserole en acier inoxydable avec couvercle en verre, fond épais compatible induction.', 'Tefal'),
@@ -37,7 +38,9 @@ INSERT INTO produit (id, categorie_id, nom, description, marque) VALUES
   (5, 5, 'Boubou en wax', 'Boubou en tissu wax, coupe ample, fabriqué à Dakar.', 'Baobab Style'),
   (6, 6, 'Sandales en cuir', 'Sandales en cuir véritable, semelle souple.', 'Cuir du Sahel'),
   (7, 7, 'Perceuse sans fil 18 V', 'Perceuse-visseuse sans fil 18 V avec deux batteries et chargeur.', 'Bosch'),
-  (8, 7, 'Marteau de menuisier', 'Marteau de menuisier, manche en bois, tête acier forgé 500 g.', 'Stanley');
+  (8, 7, 'Marteau de menuisier', 'Marteau de menuisier, manche en bois, tête acier forgé 500 g.', 'Stanley'),
+  (9, 8, 'Beurre de karité bio 250 g', 'Beurre de karité pur, pressé à froid, pot de 250 g.', 'Karité du Sahel'),
+  (10, 8, 'Jus de bissap artisanal 1 L', 'Jus de bissap (hibiscus) sans conservateur, bouteille de 1 litre.', 'Délices du Sine');
 
 INSERT INTO attribut_produit (produit_id, nom, valeur) VALUES
   (1, 'matière', 'inox'), (1, 'taille', '24 cm'),
@@ -46,17 +49,20 @@ INSERT INTO attribut_produit (produit_id, nom, valeur) VALUES
   (4, 'couleur', 'multicolore'), (4, 'matière', 'coton'),
   (5, 'couleur', 'bleu'), (5, 'taille', 'L'), (5, 'matière', 'coton'),
   (6, 'couleur', 'marron'), (6, 'taille', '42'), (6, 'matière', 'cuir'),
-  (7, 'couleur', 'bleu'), (8, 'matière', 'acier');
+  (7, 'couleur', 'bleu'), (8, 'matière', 'acier'), (9, 'contenance', '250 g'), (10, 'contenance', '1 L');
 
-INSERT INTO offre (produit_id, boutique_id, etat, prix, stock_physique, stock_reserve, seuil_alerte, actif) VALUES
-  (1, 2, 'NEUF', 18500, 40, 0, 5, TRUE),
-  (1, 1, 'NEUF', 19900, 12, 0, 5, TRUE),
-  (1, 2, 'OCCASION', 9000, 3, 0, 5, TRUE),
-  (2, 1, 'NEUF', 7500, 25, 0, 5, TRUE),
-  (3, 1, 'NEUF', 12000, 8, 0, 5, TRUE),
-  (4, 1, 'NEUF', 35000, 4, 0, 3, TRUE),
-  (7, 2, 'NEUF', 89000, 10, 0, 3, TRUE),
-  (8, 2, 'NEUF', 6500, 60, 0, 10, TRUE);
+INSERT INTO offre (produit_id, boutique_id, etat, prix, stock_physique, stock_reserve, seuil_alerte, actif, date_expiration) VALUES
+  (1, 2, 'NEUF', 18500, 40, 0, 5, TRUE, NULL),
+  (1, 1, 'NEUF', 19900, 12, 0, 5, TRUE, NULL),
+  (1, 2, 'OCCASION', 9000, 3, 0, 5, TRUE, NULL),
+  (2, 1, 'NEUF', 7500, 25, 0, 5, TRUE, NULL),
+  (3, 1, 'NEUF', 12000, 8, 0, 5, TRUE, NULL),
+  (4, 1, 'NEUF', 35000, 4, 0, 3, TRUE, NULL),
+  (7, 2, 'NEUF', 89000, 10, 0, 3, TRUE, NULL),
+  (8, 2, 'NEUF', 6500, 60, 0, 10, TRUE, NULL),
+  -- Produits à date d'expiration (démonstration des alertes du vendeur) : dates relatives à aujourd'hui
+  (9, 1, 'NEUF', 4500, 15, 0, 5, TRUE, CURRENT_DATE - INTERVAL 3 DAY),      -- déjà expiré
+  (10, 1, 'NEUF', 1500, 30, 0, 5, TRUE, CURRENT_DATE + INTERVAL 5 DAY);     -- expire bientôt
 
 INSERT INTO mouvement_stock (offre_id, utilisateur_id, type, quantite, commentaire)
   SELECT id, boutique_id + 1, 'ENTREE', stock_physique, 'Stock initial (jeu de démonstration)' FROM offre;

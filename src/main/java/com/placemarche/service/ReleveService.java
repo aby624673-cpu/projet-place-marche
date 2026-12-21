@@ -30,11 +30,14 @@ public class ReleveService {
     private final StatistiqueDao statistiqueDao;
     private final BoutiqueDao boutiqueDao;
     private final OffreDao offreDao;
+    private final com.placemarche.dao.ConsultationDao consultationDao;
 
-    public ReleveService(StatistiqueDao statistiqueDao, BoutiqueDao boutiqueDao, OffreDao offreDao) {
+    public ReleveService(StatistiqueDao statistiqueDao, BoutiqueDao boutiqueDao, OffreDao offreDao,
+                         com.placemarche.dao.ConsultationDao consultationDao) {
         this.statistiqueDao = statistiqueDao;
         this.boutiqueDao = boutiqueDao;
         this.offreDao = offreDao;
+        this.consultationDao = consultationDao;
     }
 
     public ReleveVendeur releve(Utilisateur acteur, long boutiqueId, LocalDate du, LocalDate au) {
@@ -72,8 +75,18 @@ public class ReleveService {
             LocalDateTime debutMois = LocalDate.now().withDayOfMonth(1).atStartOfDay();
             return new TableauBordVendeur(statistiqueDao.compterSousCommandesATraiter(conn, boutiqueId),
                     offreDao.trouverSousSeuil(conn, boutiqueId),
-                    statistiqueDao.chiffreAffaires(conn, boutiqueId, debutMois));
+                    statistiqueDao.chiffreAffaires(conn, boutiqueId, debutMois), alertes(conn, boutiqueId));
         });
+    }
+
+    private com.placemarche.modele.AlerteExpiration alertes(Connection conn, long boutiqueId) throws SQLException {
+        java.util.List<com.placemarche.modele.OffreProduit> expirees = new java.util.ArrayList<>();
+        java.util.List<com.placemarche.modele.OffreProduit> bientot = new java.util.ArrayList<>();
+        for (com.placemarche.modele.OffreProduit op : consultationDao.offresExpirant(conn, boutiqueId,
+                LocalDate.now().plusDays(7))) {
+            (op.offre().isExpiree() ? expirees : bientot).add(op);
+        }
+        return new com.placemarche.modele.AlerteExpiration(expirees, bientot);
     }
 
     public TableauBordAdmin tableauBordAdmin(Utilisateur acteur) {

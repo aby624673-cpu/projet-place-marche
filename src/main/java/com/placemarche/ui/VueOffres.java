@@ -42,7 +42,10 @@ public class VueOffres extends Vue {
             ModeleTableau.<OffreProduit>entier("Réservé", o -> o.offre().getStockReserve()),
             ModeleTableau.<OffreProduit>entier("Disponible", o -> o.offre().stockDisponible()),
             ModeleTableau.<OffreProduit>entier("Seuil d'alerte", o -> o.offre().getSeuilAlerte()),
-            ModeleTableau.<OffreProduit>texte("Active", o -> o.offre().isActif() ? "Oui" : "Non"));
+            new ModeleTableau.Colonne<OffreProduit>("Expire le", java.time.LocalDate.class,
+                    o -> o.offre().getDateExpiration()),
+            ModeleTableau.<OffreProduit>texte("Active", o -> !o.offre().isActif() ? "Non"
+                    : o.offre().isExpiree() ? "Expirée" : "Oui"));
     private final JTable table = ModeleTableau.table(modele);
 
     public VueOffres(FenetrePrincipale fenetre) {
@@ -55,7 +58,8 @@ public class VueOffres extends Vue {
                 BorderLayout.CENTER);
         add(haut, BorderLayout.NORTH);
         add(new JScrollPane(table), BorderLayout.CENTER);
-        add(Theme.barre(Theme.bouton("Modifier le prix", this::prix), Theme.bouton("Activer / désactiver", this::basculer),
+        add(Theme.barre(Theme.boutonPrincipal("Modifier le produit / l'offre", this::modifier),
+                Theme.bouton("Modifier le prix", this::prix), Theme.bouton("Activer / désactiver", this::basculer),
                 Theme.bouton("Ajuster le stock", this::stock), Theme.bouton("Historique du stock", this::historique)),
                 BorderLayout.SOUTH);
         boutique.addActionListener(e -> charger());
@@ -164,6 +168,167 @@ public class VueOffres extends Vue {
         });
     }
 
+    private static java.time.LocalDate lireDateFacultative(String texte) {
+        return texte == null || texte.isBlank() ? null : Formats.lireDate(texte);
+    }
+
+    /** Lit « nom=valeur; nom=valeur » ; renvoie null (et affiche l'erreur) si le format est incorrect. */
+    private static Map<String, String> lireAttributs(String texte, Formulaire formulaire, String libelle) {
+        Map<String, String> attributs = new LinkedHashMap<>();
+        for (String morceau : texte.split(";")) {
+            if (morceau.isBlank()) {
+                continue;
+            }
+            String[] kv = morceau.split("=", 2);
+            if (kv.length != 2 || kv[0].isBlank() || kv[1].isBlank()) {
+                formulaire.erreurSur(libelle, "Format attendu : nom=valeur; nom=valeur");
+                return null;
+            }
+            attributs.put(kv[0].trim(), kv[1].trim());
+        }
+        return attributs;
+    }
+
+    // ------------------------------------------------------------------ modification d'une offre et de son produit
+
+    private void modifier() {
+        OffreProduit o = choisie();
+        if (o == null) {
+            return;
+        }
+        long produitId = o.offre().getProduitId();
+        Taches.lancer(this, () -> new Object[]{services().recherche.fiche(produitId),
+                services().produits.peutModifierFiche(moi(), produitId), services().recherche.categories()},
+                r -> {
+                    @SuppressWarnings("unchecked")
+                    List<Categorie> categories = (List<Categorie>) r[2];
+                    new DialogueModification(o, (com.placemarche.modele.FicheProduit) r[0], (Boolean) r[1], categories)
+                            .setVisible(true);
+                });
+    }
+
+    /** Modifier le nom, la description, la marque, la catégorie, les attributs, le prix, le stock, l'expiration. */
+    private class DialogueModification extends JDialog {
+        private final OffreProduit offreProduit;
+        private final boolean ficheModifiable;
+        private final JComboBox<ItemCategorie> categorie = new JComboBox<>();
+        private final JTextField nom = new JTextField(26);
+        private final JTextArea description = new JTextArea(3, 26);
+        private final JTextField marque = new JTextField(26);
+        private final JTextField attributs = new JTextField(26);
+        private final JTextField prix = new JTextField(12);
+        private final JSpinner stock = new JSpinner(new SpinnerNumberModel(0, 0, 1_000_000, 1));
+        private final JSpinner seuil = new JSpinner(new SpinnerNumberModel(0, 0, 1_000_000, 1));
+        private final JTextField expiration = new JTextField(12);
+        private final Formulaire formulaire = new Formulaire();
+
+        DialogueModification(OffreProduit offreProduit, com.placemarche.modele.FicheProduit fiche,
+                             boolean ficheModifiable, List<Categorie> categories) {
+            super(fenetre, "Modifier « " + offreProduit.produitNom() + " »", true);
+            this.offreProduit = offreProduit;
+            this.ficheModifiable = ficheModifiable;
+            var produit = fiche.produit();
+
+            List<ItemCategorie> items = new ArrayList<>();
+            empiler(categories, null, 0, items);
+            for (ItemCategorie i : items) {
+                categorie.addItem(i);
+                if (i.categorie.getId() == produit.getCategorieId()) {
+                    categorie.setSelectedItem(i);
+                }
+            }
+            nom.setText(produit.getNom());
+            description.setLineWrap(true);
+            description.setText(produit.getDescription() == null ? "" : produit.getDescription());
+            marque.setText(produit.getMarque() == null ? "" : produit.getMarque());
+            StringBuilder sb = new StringBuilder();
+            for (var a : fiche.attributs()) {
+                sb.append(sb.length() == 0 ? "" : "; ").append(a.getNom()).append('=').append(a.getValeur());
+            }
+            attributs.setText(sb.toString());
+            prix.setText(offreProduit.offre().getPrix().stripTrailingZeros().toPlainString());
+            stock.setValue(offreProduit.offre().getStockPhysique());
+            seuil.setValue(offreProduit.offre().getSeuilAlerte());
+            expiration.setText(offreProduit.offre().getDateExpiration() == null ? ""
+                    : Formats.date(offreProduit.offre().getDateExpiration()));
+
+            formulaire.ajouter("Catégorie", categorie);
+            formulaire.ajouter("Nom du produit", nom);
+            formulaire.ajouter("Description", new JScrollPane(description));
+            formulaire.ajouter("Marque", marque);
+            formulaire.ajouter("Attributs", attributs);
+            formulaire.ajouter("Prix (FCFA)", prix);
+            formulaire.ajouter("Quantité en stock", stock);
+            formulaire.ajouter("Seuil d'alerte", seuil);
+            formulaire.ajouter("Date d'expiration (jj/mm/aaaa, facultatif)", expiration);
+            formulaire.ajouterLigne(Theme.boutonPrincipal("Enregistrer les modifications", this::valider));
+
+            JPanel corps = new JPanel(new BorderLayout(0, 8));
+            corps.setBorder(Theme.marge(14));
+            if (!ficheModifiable) {
+                for (java.awt.Component c : new java.awt.Component[]{categorie, nom, description, marque, attributs}) {
+                    c.setEnabled(false);
+                }
+                JLabel note = new JLabel("<html><b>Fiche produit partagée :</b> ce produit est aussi vendu par d'autres vendeurs, "
+                        + "seule l'administration peut changer son nom, sa description, sa marque ou ses attributs. "
+                        + "Votre prix, votre stock et votre date d'expiration restent modifiables.</html>");
+                note.setForeground(Theme.GRIS_TEXTE);
+                corps.add(note, BorderLayout.NORTH);
+            }
+            corps.add(formulaire, BorderLayout.CENTER);
+            corps.add(new JLabel("Attributs : « couleur=rouge; taille=M ». Vider la date d'expiration = produit non périssable."),
+                    BorderLayout.SOUTH);
+            setContentPane(corps);
+            pack();
+            setLocationRelativeTo(fenetre);
+        }
+
+        private void valider() {
+            formulaire.effacerErreurs();
+            BigDecimal nouveauPrix;
+            try {
+                nouveauPrix = Formats.lireMontant(prix.getText());
+            } catch (NumberFormatException e) {
+                formulaire.erreurSur("Prix (FCFA)", "Le prix doit être un nombre (ex. 12500).");
+                return;
+            }
+            java.time.LocalDate dateExpiration;
+            try {
+                dateExpiration = lireDateFacultative(expiration.getText());
+            } catch (java.time.format.DateTimeParseException e) {
+                formulaire.erreurSur("Date d'expiration (jj/mm/aaaa, facultatif)", "Date attendue au format jj/mm/aaaa.");
+                return;
+            }
+            Map<String, String> attrs = lireAttributs(attributs.getText(), formulaire, "Attributs");
+            if (attrs == null) {
+                return;
+            }
+            ItemCategorie choix = (ItemCategorie) categorie.getSelectedItem();
+            long offreId = offreProduit.offre().getId();
+            long produitId = offreProduit.offre().getProduitId();
+            int nouveauStock = (Integer) stock.getValue();
+            int ancienStock = offreProduit.offre().getStockPhysique();
+            int nouveauSeuil = (Integer) seuil.getValue();
+            Taches.lancer(this, () -> {
+                if (ficheModifiable && choix != null) {
+                    services().produits.modifier(moi(), produitId, choix.categorie.getId(), nom.getText(),
+                            description.getText(), marque.getText(), attrs);
+                }
+                services().offres.modifierDetails(moi(), offreId, nouveauPrix, nouveauSeuil, dateExpiration);
+                if (nouveauStock != ancienStock) {
+                    services().stocks.ajusterA(moi(), offreId, nouveauStock, "Modification depuis l'écran Mes offres");
+                }
+                return Boolean.TRUE;
+            }, ok -> {
+                dispose();
+                charger();
+            }, erreur -> {
+                formulaire.signaler(this, erreur);
+                charger();          // une partie des modifications a pu être enregistrée : on rafraîchit
+            });
+        }
+    }
+
     // ------------------------------------------------------------------ création
 
     private void nouveauProduit() {
@@ -213,6 +378,7 @@ public class VueOffres extends Vue {
         private final JTextField prix = new JTextField(10);
         private final JSpinner stock = new JSpinner(new SpinnerNumberModel(10, 0, 1_000_000, 1));
         private final JSpinner seuil = new JSpinner(new SpinnerNumberModel(5, 0, 1_000_000, 1));
+        private final JTextField expiration = new JTextField(10);
         private final Formulaire formulaire = new Formulaire();
 
         DialogueNouveauProduit() {
@@ -227,6 +393,7 @@ public class VueOffres extends Vue {
             formulaire.ajouter("Prix (FCFA)", prix);
             formulaire.ajouter("Stock initial", stock);
             formulaire.ajouter("Seuil d'alerte", seuil);
+            formulaire.ajouter("Date d'expiration (jj/mm/aaaa, facultatif)", expiration);
             formulaire.ajouterLigne(Theme.boutonPrincipal("Créer le produit et publier l'offre", this::valider));
             JPanel corps = new JPanel(new BorderLayout());
             corps.setBorder(Theme.marge(14));
@@ -270,13 +437,20 @@ public class VueOffres extends Vue {
                 }
                 attrs.put(kv[0].trim(), kv[1].trim());
             }
+            java.time.LocalDate dateExpiration;
+            try {
+                dateExpiration = lireDateFacultative(expiration.getText());
+            } catch (java.time.format.DateTimeParseException e) {
+                formulaire.erreurSur("Date d'expiration (jj/mm/aaaa, facultatif)", "Date attendue au format jj/mm/aaaa.");
+                return;
+            }
             long boutiqueId = boutique.courante().getId();
             BigDecimal prixFinal = p;
             Taches.lancer(this, () -> {
                 var produit = services().produits.creer(moi(), c.categorie.getId(), nom.getText(),
                         description.getText(), marque.getText(), attrs);
                 return services().offres.publier(moi(), boutiqueId, produit.getId(), (EtatOffre) etat.getSelectedItem(),
-                        prixFinal, (Integer) stock.getValue(), (Integer) seuil.getValue());
+                        prixFinal, (Integer) stock.getValue(), (Integer) seuil.getValue(), dateExpiration);
             }, offre -> {
                 dispose();
                 charger();
@@ -295,6 +469,7 @@ public class VueOffres extends Vue {
         private final JTextField prix = new JTextField(10);
         private final JSpinner stock = new JSpinner(new SpinnerNumberModel(10, 0, 1_000_000, 1));
         private final JSpinner seuil = new JSpinner(new SpinnerNumberModel(5, 0, 1_000_000, 1));
+        private final JTextField expiration = new JTextField(10);
         private final Formulaire formulaire = new Formulaire();
 
         DialogueOffreExistante() {
@@ -309,6 +484,7 @@ public class VueOffres extends Vue {
             formulaire.ajouter("Prix (FCFA)", prix);
             formulaire.ajouter("Stock initial", stock);
             formulaire.ajouter("Seuil d'alerte", seuil);
+            formulaire.ajouter("Date d'expiration (jj/mm/aaaa, facultatif)", expiration);
             formulaire.ajouterLigne(Theme.boutonPrincipal("Publier mon offre", this::valider));
             JPanel corps = new JPanel(new BorderLayout(6, 6));
             corps.setBorder(Theme.marge(14));
@@ -339,9 +515,17 @@ public class VueOffres extends Vue {
                 formulaire.erreurSur("Prix (FCFA)", "Le prix doit être un nombre (ex. 12500).");
                 return;
             }
+            java.time.LocalDate dateExpiration;
+            try {
+                dateExpiration = lireDateFacultative(expiration.getText());
+            } catch (java.time.format.DateTimeParseException e) {
+                formulaire.erreurSur("Date d'expiration (jj/mm/aaaa, facultatif)", "Date attendue au format jj/mm/aaaa.");
+                return;
+            }
             long boutiqueId = boutique.courante().getId();
             Taches.lancer(this, () -> services().offres.publier(moi(), boutiqueId, produit.produitId(),
-                    (EtatOffre) etat.getSelectedItem(), p, (Integer) stock.getValue(), (Integer) seuil.getValue()),
+                    (EtatOffre) etat.getSelectedItem(), p, (Integer) stock.getValue(), (Integer) seuil.getValue(),
+                    dateExpiration),
                     offre -> {
                         dispose();
                         charger();

@@ -12,6 +12,15 @@ public interface PasserellePaiement {
 
     /** Données de carte : jamais stockées, jamais journalisées (toString masqué). */
     record Carte(String numero, String titulaire, int moisExpiration, int anneeExpiration, String cvv) {
+        /** Carte sans date d'expiration (mode test) : mois et année à 0 = non fournis. */
+        public static Carte sansExpiration(String numero, String titulaire, String cvv) {
+            return new Carte(numero, titulaire, 0, 0, cvv);
+        }
+
+        public boolean expirationFournie() {
+            return moisExpiration != 0 || anneeExpiration != 0;
+        }
+
         @Override
         public String toString() {
             return "Carte{****}";

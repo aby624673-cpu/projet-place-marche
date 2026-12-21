@@ -8,6 +8,7 @@ import com.placemarche.dao.ExpeditionDao;
 import com.placemarche.dao.PaiementDao;
 import com.placemarche.dao.UtilisateurDao;
 import com.placemarche.modele.AccesRefuseException;
+import com.placemarche.modele.AlerteExpiration;
 import com.placemarche.modele.Adresse;
 import com.placemarche.modele.Boutique;
 import com.placemarche.modele.Commande;
@@ -93,6 +94,33 @@ public class ConsultationService {
             boutiquePropre(conn, acteur, boutiqueId);
             return consultationDao.offresDeBoutique(conn, boutiqueId, limite, decalage);
         });
+    }
+
+    /** Produits expirés (ou qui expirent dans 7 jours) de toutes les boutiques du vendeur, encore en vente. */
+    public AlerteExpiration alertesExpiration(Utilisateur acteur) {
+        Autorisation.exigerRole(acteur, Role.VENDEUR);
+        return Transactions.executer(conn -> {
+            java.util.List<OffreProduit> expirees = new java.util.ArrayList<>();
+            java.util.List<OffreProduit> bientot = new java.util.ArrayList<>();
+            for (Boutique b : boutiqueDao.trouverParProprietaire(conn, acteur.getId())) {
+                alertesDeLaBoutique(conn, b.getId(), expirees, bientot);
+            }
+            return new AlerteExpiration(expirees, bientot);
+        });
+    }
+
+    AlerteExpiration alertesBoutique(Connection conn, long boutiqueId) throws SQLException {
+        java.util.List<OffreProduit> expirees = new java.util.ArrayList<>();
+        java.util.List<OffreProduit> bientot = new java.util.ArrayList<>();
+        alertesDeLaBoutique(conn, boutiqueId, expirees, bientot);
+        return new AlerteExpiration(expirees, bientot);
+    }
+
+    private void alertesDeLaBoutique(Connection conn, long boutiqueId, java.util.List<OffreProduit> expirees,
+                                     java.util.List<OffreProduit> bientot) throws SQLException {
+        for (OffreProduit op : consultationDao.offresExpirant(conn, boutiqueId, java.time.LocalDate.now().plusDays(7))) {
+            (op.offre().isExpiree() ? expirees : bientot).add(op);
+        }
     }
 
     public List<LigneVue> lignesDeMaSousCommande(Utilisateur acteur, long sousCommandeId) {

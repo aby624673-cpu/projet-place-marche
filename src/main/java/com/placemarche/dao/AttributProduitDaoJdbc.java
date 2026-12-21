@@ -49,4 +49,13 @@ public class AttributProduitDaoJdbc implements AttributProduitDao {
         }
         return resultat;
     }
+
+    @Override
+    public void supprimerParProduit(Connection conn, long produitId) throws SQLException {
+        com.placemarche.util.CachesCatalogue.marquerModification();
+        try (PreparedStatement ps = conn.prepareStatement("DELETE FROM attribut_produit WHERE produit_id = ?")) {
+            ps.setLong(1, produitId);
+            ps.executeUpdate();
+        }
+    }
 }

@@ -22,4 +22,7 @@ public interface ConsultationDao {
     // Offres d'une boutique avec le nom du produit (une seule requête avec jointure)
     List<OffreProduit> offresDeBoutique(Connection conn, long boutiqueId, int limite, int decalage)
             throws SQLException;
+    // Offres ACTIVES de la boutique dont la date d'expiration est antérieure ou égale à jusquAu, les plus proches d'abord
+    List<OffreProduit> offresExpirant(Connection conn, long boutiqueId, java.time.LocalDate jusquAu)
+            throws SQLException;
 }

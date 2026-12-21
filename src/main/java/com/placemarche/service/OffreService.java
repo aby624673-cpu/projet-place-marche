@@ -18,6 +18,7 @@ import com.placemarche.modele.TypeMouvement;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
@@ -48,7 +49,14 @@ public class OffreService {
     // EF-07 : le vendeur publie son offre (prix, stock, état) pour un produit existant
     public Offre publier(Utilisateur acteur, long boutiqueId, long produitId, EtatOffre etat,
                          BigDecimal prix, int stockInitial, int seuilAlerte) {
+        return publier(acteur, boutiqueId, produitId, etat, prix, stockInitial, seuilAlerte, null);
+    }
+
+    // Même chose avec une date d'expiration facultative (produit périssable)
+    public Offre publier(Utilisateur acteur, long boutiqueId, long produitId, EtatOffre etat,
+                         BigDecimal prix, int stockInitial, int seuilAlerte, LocalDate dateExpiration) {
         Autorisation.exigerRole(acteur, Role.VENDEUR);
+        LocalDate expiration = validerExpiration(dateExpiration);
         if (etat == null) {
             throw new ValidationException("état", "L'état de l'offre est obligatoire.");
         }
@@ -66,8 +74,9 @@ public class OffreService {
                         "Vous avez déjà une offre « " + etat + " » pour ce produit.");
             }
             try {
-                Offre creee = offreDao.creer(conn,
-                        new Offre(produitId, boutiqueId, etat, prixValide, stock, seuil));
+                Offre aCreer = new Offre(produitId, boutiqueId, etat, prixValide, stock, seuil);
+                aCreer.setDateExpiration(expiration);
+                Offre creee = offreDao.creer(conn, aCreer);
                 if (stock > 0) {
                     mouvementDao.creer(conn, new MouvementStock(creee.getId(), acteur.getId(),
                             TypeMouvement.ENTREE, stock, "Stock initial"));
@@ -93,6 +102,29 @@ public class OffreService {
         });
     }
 
+    /** Modifie d'un coup le prix, le seuil d'alerte et la date d'expiration (null = pas de date). */
+    public Offre modifierDetails(Utilisateur acteur, long offreId, BigDecimal nouveauPrix, int seuilAlerte,
+                                 LocalDate dateExpiration) {
+        Autorisation.exigerRole(acteur, Role.VENDEUR);
+        BigDecimal prixValide = validerPrix(nouveauPrix);
+        int seuil = validerEntier(seuilAlerte, "seuil d'alerte", 0, STOCK_MAX);
+        LocalDate expiration = validerExpiration(dateExpiration);
+        return Transactions.executer(conn -> {
+            offrePropre(conn, acteur, offreId);
+            offreDao.modifierDetails(conn, offreId, prixValide, seuil, expiration);
+            return offreDao.trouverParId(conn, offreId).orElseThrow();
+        });
+    }
+
+    /** Retire de la vente toutes les offres expirées de la boutique. Renvoie leur nombre. */
+    public int desactiverOffresExpirees(Utilisateur acteur, long boutiqueId) {
+        Autorisation.exigerRole(acteur, Role.VENDEUR);
+        return Transactions.executer(conn -> {
+            boutiquePropre(conn, acteur, boutiqueId);
+            return offreDao.desactiverExpirees(conn, boutiqueId);
+        });
+    }
+
     // EF-08
     public Offre desactiver(Utilisateur acteur, long offreId) {
         Autorisation.exigerRole(acteur, Role.VENDEUR);
@@ -109,6 +141,10 @@ public class OffreService {
         return Transactions.executer(conn -> {
             OffreEtBoutique propre = offrePropre(conn, acteur, offreId);
             exigerBoutiqueValidee(propre.boutique());
+            if (propre.offre().isExpiree()) {
+                throw new ValidationException("date d'expiration", "Ce produit a atteint sa date d'expiration : "
+                        + "modifiez la date (nouveau lot) avant de le remettre en vente.");
+            }
             offreDao.changerActif(conn, offreId, true);
             return offreDao.trouverParId(conn, offreId).orElseThrow();
         });
@@ -146,6 +182,20 @@ public class OffreService {
             throw new ValidationException("prix", "Le prix est trop élevé.");
         }
         return prix.setScale(2, RoundingMode.UNNECESSARY);
+    }
+
+    // La date d'expiration est facultative ; si elle est donnée, elle doit être future (et raisonnable)
+    private LocalDate validerExpiration(LocalDate date) {
+        if (date == null) {
+            return null;
+        }
+        if (!date.isAfter(LocalDate.now())) {
+            throw new ValidationException("date d'expiration", "La date d'expiration doit être postérieure à aujourd'hui.");
+        }
+        if (date.isAfter(LocalDate.now().plusYears(15))) {
+            throw new ValidationException("date d'expiration", "La date d'expiration est trop éloignée.");
+        }
+        return date;
     }
 
     private int validerEntier(int valeur, String champ, int min, int max) {

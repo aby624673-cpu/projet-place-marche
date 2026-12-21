@@ -11,4 +11,5 @@ public interface AttributProduitDao {
     AttributProduit creer(Connection conn, AttributProduit attribut) throws SQLException;
 
     List<AttributProduit> trouverParProduit(Connection conn, long produitId) throws SQLException;
+    void supprimerParProduit(Connection conn, long produitId) throws SQLException;
 }

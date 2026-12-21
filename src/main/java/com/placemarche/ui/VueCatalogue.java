@@ -66,6 +66,7 @@ public class VueCatalogue extends Vue {
     private int page = 1;
     private int nbPages = 1;
     private boolean chargement;
+    private Long categorieEnAttente;       // catégorie demandée depuis l'accueil, appliquée au prochain chargement
 
     public VueCatalogue(FenetrePrincipale fenetre) {
         super(fenetre);
@@ -123,6 +124,17 @@ public class VueCatalogue extends Vue {
         });
     }
 
+    /** Prépare une recherche venant de l'accueil ou de la barre de recherche rapide, avant l'affichage de l'écran. */
+    public void preparer(String texte, Long categorieId) {
+        recherche.setText(texte == null ? "" : texte);
+        categorieEnAttente = categorieId;
+        selections.clear();
+        prixMin.setText("");
+        prixMax.setText("");
+        disponibles.setSelected(false);
+        note.setSelectedIndex(0);
+    }
+
     @Override
     public void actualiser() {
         Taches.lancer(this, () -> services().recherche.categories(), categories -> {
@@ -131,9 +143,11 @@ public class VueCatalogue extends Vue {
             categorie.removeAllItems();
             categorie.addItem(new ItemCategorie(null, "Toutes les catégories"));
             ajouterCategories(categories, null, 0);
-            if (choisie != null) {
+            Long souhaitee = categorieEnAttente != null ? categorieEnAttente : (choisie == null ? null : choisie.id());
+            categorieEnAttente = null;
+            if (souhaitee != null) {
                 for (int i = 0; i < categorie.getItemCount(); i++) {
-                    if (java.util.Objects.equals(categorie.getItemAt(i).id(), choisie.id())) {
+                    if (java.util.Objects.equals(categorie.getItemAt(i).id(), souhaitee)) {
                         categorie.setSelectedIndex(i);
                     }
                 }

@@ -76,7 +76,7 @@ public final class Services {
                 consultationDao, transporteur);
         avis = new AvisService(new AvisDaoJdbc());
         parametrage = new ParametrageService(new ParametreDaoJdbc(), boutiqueDao);
-        releves = new ReleveService(new StatistiqueDaoJdbc(), boutiqueDao, offreDao);
+        releves = new ReleveService(new StatistiqueDaoJdbc(), boutiqueDao, offreDao, consultationDao);
         consultation = new ConsultationService(consultationDao, commandeDao, adresseDao, utilisateurDao, boutiqueDao,
                 paiementDao, expeditionDao);
         expiration = new ExpirationScheduler(commandes);

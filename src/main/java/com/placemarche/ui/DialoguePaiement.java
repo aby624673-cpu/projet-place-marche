@@ -9,11 +9,8 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
-import javax.swing.JSpinner;
 import javax.swing.JTextField;
-import javax.swing.SpinnerNumberModel;
 import java.awt.BorderLayout;
-import java.time.LocalDate;
 
 /** EF-20 : paiement par carte via la passerelle (mode test). Les données de carte ne sont jamais conservées. */
 public class DialoguePaiement extends JDialog {
@@ -22,9 +19,6 @@ public class DialoguePaiement extends JDialog {
     private final Runnable apres;
     private final JTextField numero = new JTextField(20);
     private final JTextField titulaire = new JTextField(20);
-    private final JSpinner mois = new JSpinner(new SpinnerNumberModel(12, 1, 12, 1));
-    private final JSpinner annee = new JSpinner(new SpinnerNumberModel(LocalDate.now().getYear() + 2,
-            LocalDate.now().getYear(), LocalDate.now().getYear() + 20, 1));
     private final JPasswordField cvv = new JPasswordField(5);
     private final Formulaire formulaire = new Formulaire();
 
@@ -34,8 +28,6 @@ public class DialoguePaiement extends JDialog {
         this.apres = apres;
         formulaire.ajouter("Numéro de carte", numero);
         formulaire.ajouter("Titulaire", titulaire);
-        formulaire.ajouter("Mois d'expiration", mois);
-        formulaire.ajouter("Année d'expiration", annee);
         formulaire.ajouter("Code CVV", cvv);
         formulaire.ajouterLigne(Theme.boutonPrincipal("Payer " + Formats.montant(commande.getTotal()), this::payer));
 
@@ -61,8 +53,9 @@ public class DialoguePaiement extends JDialog {
 
     private void payer() {
         formulaire.effacerErreurs();
-        PasserellePaiement.Carte carte = new PasserellePaiement.Carte(numero.getText(), titulaire.getText(),
-                (Integer) mois.getValue(), (Integer) annee.getValue(), new String(cvv.getPassword()));
+        // La date d'expiration n'est pas demandée : elle n'est pas nécessaire au paiement de test
+        PasserellePaiement.Carte carte = PasserellePaiement.Carte.sansExpiration(numero.getText(),
+                titulaire.getText(), new String(cvv.getPassword()));
         Taches.lancer(this, () -> Application.services().paiements.payer(Session.utilisateur(), commande.getId(),
                 carte), paiement -> {
             Messages.info(this, "Paiement accepté. Merci ! Votre commande " + commande.getNumero()

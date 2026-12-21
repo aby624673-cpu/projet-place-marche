@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 CREATE DATABASE IF NOT EXISTS place_marche;
 USE place_marche;
 
@@ -13,6 +14,20 @@ CREATE TABLE utilisateur (
     role              ENUM('CLIENT','VENDEUR','ADMIN') NOT NULL DEFAULT 'CLIENT',
     date_creation     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uq_utilisateur_email UNIQUE (email)    -- EF-01
+);
+
+-- Réinitialisation du mot de passe : code à usage unique, haché, valable 15 minutes
+CREATE TABLE reinitialisation_mdp (
+    id             BIGINT AUTO_INCREMENT PRIMARY KEY,
+    utilisateur_id BIGINT NOT NULL,
+    code_hash      VARCHAR(255) NOT NULL,
+    sel            VARCHAR(64)  NOT NULL,
+    expire_le      DATETIME NOT NULL,
+    tentatives     INT NOT NULL DEFAULT 0,
+    utilise        BOOLEAN NOT NULL DEFAULT FALSE,
+    date_creation  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_reinit_utilisateur FOREIGN KEY (utilisateur_id) REFERENCES utilisateur(id) ON DELETE CASCADE,
+    INDEX idx_reinit_utilisateur (utilisateur_id, utilise)
 );
 
 CREATE TABLE adresse (
@@ -95,6 +110,7 @@ CREATE TABLE offre (
     stock_reserve  INT NOT NULL DEFAULT 0,
     seuil_alerte   INT NOT NULL DEFAULT 5,
     actif          BOOLEAN NOT NULL DEFAULT TRUE,
+    date_expiration DATE NULL,                        -- produit périmé : plus vendable à partir de cette date
     version        INT NOT NULL DEFAULT 0,            -- verrou optimiste (RG-07)
     date_creation  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_offre_produit  FOREIGN KEY (produit_id)  REFERENCES produit(id),
@@ -105,7 +121,8 @@ CREATE TABLE offre (
                                      AND stock_reserve <= stock_physique),      -- RG-03
     INDEX idx_offre_produit (produit_id, actif, prix),
     INDEX idx_offre_boutique (boutique_id, actif),
-    INDEX idx_offre_prix (prix)
+    INDEX idx_offre_prix (prix),
+    INDEX idx_offre_expiration (boutique_id, date_expiration)
 );
 
 -- Module D : historique des stocks

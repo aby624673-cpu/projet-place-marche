@@ -65,11 +65,16 @@ public class CategorieDaoJdbc implements CategorieDao {
     @Override
     public void modifier(Connection conn, Categorie c) throws SQLException {
         com.placemarche.util.CachesCatalogue.marquerModification();
-        String sql = "UPDATE categorie SET nom = ?, taux_commission = ? WHERE id = ?";
+        String sql = "UPDATE categorie SET nom = ?, taux_commission = ?, parent_id = ? WHERE id = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, c.getNom());
             ps.setBigDecimal(2, c.getTauxCommission());
-            ps.setLong(3, c.getId());
+            if (c.getParentId() == null) {
+                ps.setNull(3, java.sql.Types.BIGINT);
+            } else {
+                ps.setLong(3, c.getParentId());
+            }
+            ps.setLong(4, c.getId());
             ps.executeUpdate();
         }
     }

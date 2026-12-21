@@ -71,7 +71,7 @@ public class ConsultationDaoJdbc implements ConsultationDao {
     public List<OffreProduit> offresDeBoutique(Connection conn, long boutiqueId, int limite, int decalage)
             throws SQLException {
         String sql = "SELECT o.id, o.produit_id, o.boutique_id, o.etat, o.prix, o.stock_physique, o.stock_reserve, "
-                + "o.seuil_alerte, o.actif, o.version, o.date_creation, p.nom FROM offre o "
+                + "o.seuil_alerte, o.actif, o.version, o.date_creation, p.nom, o.date_expiration FROM offre o "
                 + "JOIN produit p ON p.id = o.produit_id WHERE o.boutique_id = ? "
                 + "ORDER BY o.id DESC LIMIT ? OFFSET ?";
         List<OffreProduit> resultat = new ArrayList<>();
@@ -81,23 +81,49 @@ public class ConsultationDaoJdbc implements ConsultationDao {
             ps.setInt(3, decalage);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    Offre o = new Offre();
-                    o.setId(rs.getLong(1));
-                    o.setProduitId(rs.getLong(2));
-                    o.setBoutiqueId(rs.getLong(3));
-                    o.setEtat(EtatOffre.valueOf(rs.getString(4)));
-                    o.setPrix(rs.getBigDecimal(5));
-                    o.setStockPhysique(rs.getInt(6));
-                    o.setStockReserve(rs.getInt(7));
-                    o.setSeuilAlerte(rs.getInt(8));
-                    o.setActif(rs.getBoolean(9));
-                    o.setVersion(rs.getInt(10));
-                    o.setDateCreation(rs.getTimestamp(11).toLocalDateTime());
-                    resultat.add(new OffreProduit(o, rs.getString(12)));
+                    resultat.add(offreProduit(rs));
                 }
             }
         }
         return resultat;
+    }
+
+    @Override
+    public List<OffreProduit> offresExpirant(Connection conn, long boutiqueId, java.time.LocalDate jusquAu)
+            throws SQLException {
+        String sql = "SELECT o.id, o.produit_id, o.boutique_id, o.etat, o.prix, o.stock_physique, o.stock_reserve, "
+                + "o.seuil_alerte, o.actif, o.version, o.date_creation, p.nom, o.date_expiration FROM offre o "
+                + "JOIN produit p ON p.id = o.produit_id WHERE o.boutique_id = ? AND o.actif = TRUE "
+                + "AND o.date_expiration IS NOT NULL AND o.date_expiration <= ? ORDER BY o.date_expiration, o.id LIMIT 200";
+        List<OffreProduit> resultat = new ArrayList<>();
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, boutiqueId);
+            ps.setDate(2, java.sql.Date.valueOf(jusquAu));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    resultat.add(offreProduit(rs));
+                }
+            }
+        }
+        return resultat;
+    }
+
+    private OffreProduit offreProduit(ResultSet rs) throws SQLException {
+        Offre o = new Offre();
+        o.setId(rs.getLong(1));
+        o.setProduitId(rs.getLong(2));
+        o.setBoutiqueId(rs.getLong(3));
+        o.setEtat(EtatOffre.valueOf(rs.getString(4)));
+        o.setPrix(rs.getBigDecimal(5));
+        o.setStockPhysique(rs.getInt(6));
+        o.setStockReserve(rs.getInt(7));
+        o.setSeuilAlerte(rs.getInt(8));
+        o.setActif(rs.getBoolean(9));
+        o.setVersion(rs.getInt(10));
+        o.setDateCreation(rs.getTimestamp(11).toLocalDateTime());
+        java.sql.Date expiration = rs.getDate(13);
+        o.setDateExpiration(expiration == null ? null : expiration.toLocalDate());
+        return new OffreProduit(o, rs.getString(12));
     }
 
     @FunctionalInterface

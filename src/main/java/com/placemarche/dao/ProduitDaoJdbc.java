@@ -78,4 +78,34 @@ public class ProduitDaoJdbc implements ProduitDao {
         }
         return p;
     }
+
+    @Override
+    public void modifier(Connection conn, long id, long categorieId, String nom, String description, String marque)
+            throws SQLException {
+        com.placemarche.util.CachesCatalogue.marquerModification();
+        String sql = "UPDATE produit SET categorie_id = ?, nom = ?, description = ?, marque = ? WHERE id = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, categorieId);
+            ps.setString(2, nom);
+            ps.setString(3, description);
+            ps.setString(4, marque);
+            ps.setLong(5, id);
+            ps.executeUpdate();
+        }
+    }
+
+    @Override
+    public int[] compterOffres(Connection conn, long produitId, long proprietaireId) throws SQLException {
+        String sql = "SELECT COALESCE(SUM(b.proprietaire_id = ?), 0), COALESCE(SUM(b.proprietaire_id <> ?), 0) "
+                + "FROM offre o JOIN boutique b ON b.id = o.boutique_id WHERE o.produit_id = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, proprietaireId);
+            ps.setLong(2, proprietaireId);
+            ps.setLong(3, produitId);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return new int[]{rs.getInt(1), rs.getInt(2)};
+            }
+        }
+    }
 }

@@ -49,6 +49,62 @@ public class ProduitService {
         });
     }
 
+    /**
+     * Modifie la fiche d'un produit (nom, description, marque, catégorie, attributs).
+     * Un vendeur ne peut le faire que s'il est le seul à vendre ce produit : la fiche est partagée entre vendeurs
+     * (EF-07), la changer modifierait l'offre des autres. L'administrateur peut toujours la modifier.
+     */
+    public Produit modifier(Utilisateur acteur, long produitId, long categorieId, String nom, String description,
+                            String marque, Map<String, String> attributs) {
+        Autorisation.exigerRole(acteur, Role.VENDEUR, Role.ADMIN);
+        String nomValide = Validation.texteObligatoire(nom, "nom", 200);
+        String descriptionValide = Validation.texteFacultatif(description, "description", 5000);
+        String marqueValide = Validation.texteFacultatif(marque, "marque", 100);
+        Map<String, String> attributsValides = validerAttributs(attributs);
+
+        return Transactions.executer(conn -> {
+            produitDao.trouverParId(conn, produitId)
+                    .orElseThrow(() -> new ValidationException("Produit introuvable."));
+            exigerDroitSurFiche(conn, acteur, produitId);
+            categorieDao.trouverParId(conn, categorieId)
+                    .orElseThrow(() -> new ValidationException("catégorie", "La catégorie est introuvable."));
+            produitDao.modifier(conn, produitId, categorieId, nomValide, descriptionValide, marqueValide);
+            attributDao.supprimerParProduit(conn, produitId);
+            for (Map.Entry<String, String> attribut : attributsValides.entrySet()) {
+                attributDao.creer(conn, new AttributProduit(produitId, attribut.getKey(), attribut.getValue()));
+            }
+            return produitDao.trouverParId(conn, produitId).orElseThrow();
+        });
+    }
+
+    /** Vrai si l'acteur a le droit de modifier la fiche (pour griser les champs dans l'écran). */
+    public boolean peutModifierFiche(Utilisateur acteur, long produitId) {
+        Autorisation.exigerRole(acteur, Role.VENDEUR, Role.ADMIN);
+        return Transactions.executer(conn -> {
+            try {
+                exigerDroitSurFiche(conn, acteur, produitId);
+                return true;
+            } catch (com.placemarche.modele.AccesRefuseException e) {
+                return false;
+            }
+        });
+    }
+
+    private void exigerDroitSurFiche(java.sql.Connection conn, Utilisateur acteur, long produitId)
+            throws java.sql.SQLException {
+        if (acteur.getRole() == Role.ADMIN) {
+            return;
+        }
+        int[] offres = produitDao.compterOffres(conn, produitId, acteur.getId());
+        if (offres[0] == 0) {
+            throw new com.placemarche.modele.AccesRefuseException("Ce produit n'est pas dans votre boutique.");
+        }
+        if (offres[1] > 0) {
+            throw new com.placemarche.modele.AccesRefuseException("Ce produit est aussi vendu par d'autres vendeurs : "
+                    + "seule l'administration peut modifier sa fiche. Vous pouvez modifier votre offre (prix, stock).");
+        }
+    }
+
     // Lecture publique
     public Produit trouver(long id) {
         return Transactions.executer(conn -> produitDao.trouverParId(conn, id)

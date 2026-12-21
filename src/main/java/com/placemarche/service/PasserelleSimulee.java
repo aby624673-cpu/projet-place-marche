@@ -9,7 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Simulateur de passerelle de paiement (mode test).
  * Carte de test acceptée : 4242 4242 4242 4242. Carte refusée (fonds insuffisants) : 4000 0000 0000 0002.
- * Toute autre carte doit être valide (clé de Luhn, date non expirée, CVV de 3 ou 4 chiffres).
+ * Toute autre carte doit être valide (clé de Luhn, CVV de 3 ou 4 chiffres ; la date d'expiration est facultative).
  */
 public class PasserelleSimulee implements PasserellePaiement {
 
@@ -52,8 +52,10 @@ public class PasserelleSimulee implements PasserellePaiement {
         if (!numero.matches("\\d{13,19}") || !luhn(numero)) {
             return refus(id, montant, "Numéro de carte invalide.");
         }
-        if (carte.moisExpiration() < 1 || carte.moisExpiration() > 12 || carte.anneeExpiration() < 2000
-                || YearMonth.of(carte.anneeExpiration(), carte.moisExpiration()).isBefore(YearMonth.now())) {
+        // La date d'expiration est facultative dans le simulateur ; si elle est fournie, elle est contrôlée
+        if (carte.expirationFournie() && (carte.moisExpiration() < 1 || carte.moisExpiration() > 12
+                || carte.anneeExpiration() < 2000
+                || YearMonth.of(carte.anneeExpiration(), carte.moisExpiration()).isBefore(YearMonth.now()))) {
             return refus(id, montant, "Carte expirée ou date d'expiration invalide.");
         }
         if (carte.cvv() == null || !carte.cvv().matches("\\d{3,4}")) {

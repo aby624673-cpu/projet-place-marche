@@ -33,7 +33,8 @@ public class RechercheDaoJdbc implements RechercheDao {
 
     /** WHERE construit pas à pas avec ses paramètres. */
     private static final class Filtre {
-        final StringBuilder sql = new StringBuilder("o.actif = TRUE AND b.statut = 'VALIDEE'");
+        final StringBuilder sql = new StringBuilder("o.actif = TRUE AND b.statut = 'VALIDEE' "
+                + "AND (o.date_expiration IS NULL OR o.date_expiration > CURRENT_DATE)");
         final List<Object> params = new ArrayList<>();
         String termesFulltext;
 
@@ -134,10 +135,11 @@ public class RechercheDaoJdbc implements RechercheDao {
     @Override
     public List<OffreVue> offresDuProduit(Connection conn, long produitId) throws SQLException {
         String sql = "SELECT o.id, o.boutique_id, b.nom, o.etat, o.prix, (o.stock_physique - o.stock_reserve), "
-                + "COALESCE(s.moyenne, 0), COALESCE(s.nb, 0) FROM offre o JOIN boutique b ON b.id = o.boutique_id "
+                + "COALESCE(s.moyenne, 0), COALESCE(s.nb, 0), o.date_expiration FROM offre o JOIN boutique b ON b.id = o.boutique_id "
                 + "LEFT JOIN (SELECT offre_id, AVG(note) AS moyenne, COUNT(*) AS nb FROM avis WHERE offre_id IN "
                 + "(SELECT id FROM offre WHERE produit_id = ?) GROUP BY offre_id) s ON s.offre_id = o.id "
-                + "WHERE o.produit_id = ? AND o.actif = TRUE AND b.statut = 'VALIDEE' ORDER BY o.prix, o.id";
+                + "WHERE o.produit_id = ? AND o.actif = TRUE AND b.statut = 'VALIDEE' "
+                + "AND (o.date_expiration IS NULL OR o.date_expiration > CURRENT_DATE) ORDER BY o.prix, o.id";
         List<OffreVue> resultat = new ArrayList<>();
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, produitId);
@@ -146,7 +148,8 @@ public class RechercheDaoJdbc implements RechercheDao {
                 while (rs.next()) {
                     resultat.add(new OffreVue(rs.getLong(1), rs.getLong(2), rs.getString(3),
                             EtatOffre.valueOf(rs.getString(4)), rs.getBigDecimal(5), rs.getInt(6),
-                            rs.getDouble(7), rs.getInt(8)));
+                            rs.getDouble(7), rs.getInt(8),
+                            rs.getDate(9) == null ? null : rs.getDate(9).toLocalDate()));
                 }
             }
         }
