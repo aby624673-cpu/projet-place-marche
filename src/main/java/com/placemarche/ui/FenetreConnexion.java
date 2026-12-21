@@ -16,6 +16,8 @@ import javax.swing.JTextField;
 
 import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -27,6 +29,7 @@ import java.awt.GridLayout;
 public class FenetreConnexion extends JFrame {
 
     private final JPasswordField motDePasse = new JPasswordField(24);
+    private final JTextField email = new JTextField(24);
     private final Formulaire formConnexion = new Formulaire();
 
     private final JTextField nom = new JTextField(24);
